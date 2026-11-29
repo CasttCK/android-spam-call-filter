@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Spam Call Filter</string>
+    <string name="dialer_label">Telefone</string>
+</resources>

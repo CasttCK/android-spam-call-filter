@@ -1,0 +1,97 @@
+package com.spamcallfilter.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** O que fazer com chamadas de números fora da agenda. */
+enum class FilterMode(val label: String, val description: String) {
+    BLOCK(
+        "Bloquear desconhecidos",
+        "Rejeita direto qualquer número fora da agenda e da lista de permitidos."
+    ),
+    SILENCE(
+        "Silenciar desconhecidos",
+        "A chamada chega sem tocar nem vibrar. Você atende se quiser."
+    ),
+}
+
+data class Settings(
+    val filterEnabled: Boolean = true,
+    val mode: FilterMode = FilterMode.BLOCK,
+    val allowPrivateNumbers: Boolean = false,
+    val allowRepeatedCaller: Boolean = true,
+    val whitelist: Set<String> = emptySet(),
+    val blacklist: Set<String> = emptySet(),
+)
+
+/** Configurações persistidas em SharedPreferences e expostas como StateFlow para a UI. */
+object SettingsStore {
+    private lateinit var prefs: SharedPreferences
+    private val _state = MutableStateFlow(Settings())
+    val state: StateFlow<Settings> = _state.asStateFlow()
+    val current: Settings get() = _state.value
+
+    fun init(context: Context) {
+        if (::prefs.isInitialized) return
+        prefs = context.applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        _state.value = Settings(
+            filterEnabled = prefs.getBoolean(K_ENABLED, true),
+            mode = runCatching { FilterMode.valueOf(prefs.getString(K_MODE, null)!!) }
+                .getOrDefault(FilterMode.BLOCK),
+            allowPrivateNumbers = prefs.getBoolean(K_PRIVATE, false),
+            allowRepeatedCaller = prefs.getBoolean(K_REPEAT, true),
+            whitelist = prefs.getStringSet(K_WHITE, null)?.toSet() ?: emptySet(),
+            blacklist = prefs.getStringSet(K_BLACK, null)?.toSet() ?: emptySet(),
+        )
+    }
+
+    @Synchronized
+    fun update(transform: (Settings) -> Settings) {
+        val s = transform(_state.value)
+        _state.value = s
+        prefs.edit()
+            .putBoolean(K_ENABLED, s.filterEnabled)
+            .putString(K_MODE, s.mode.name)
+            .putBoolean(K_PRIVATE, s.allowPrivateNumbers)
+            .putBoolean(K_REPEAT, s.allowRepeatedCaller)
+            .putStringSet(K_WHITE, HashSet(s.whitelist))
+            .putStringSet(K_BLACK, HashSet(s.blacklist))
+            .apply()
+    }
+
+    fun isWhitelisted(number: String?) = current.whitelist.any { PhoneNumbers.same(it, number) }
+    fun isBlacklisted(number: String?) = current.blacklist.any { PhoneNumbers.same(it, number) }
+
+    fun addToWhitelist(number: String) {
+        val key = PhoneNumbers.key(number).ifEmpty { return }
+        update { s ->
+            s.copy(
+                whitelist = s.whitelist + key,
+                blacklist = s.blacklist.filterNot { PhoneNumbers.same(it, key) }.toSet(),
+            )
+        }
+    }
+
+    fun addToBlacklist(number: String) {
+        val key = PhoneNumbers.key(number).ifEmpty { return }
+        update { s ->
+            s.copy(
+                blacklist = s.blacklist + key,
+                whitelist = s.whitelist.filterNot { PhoneNumbers.same(it, key) }.toSet(),
+            )
+        }
+    }
+
+    fun removeFromWhitelist(key: String) = update { s -> s.copy(whitelist = s.whitelist - key) }
+    fun removeFromBlacklist(key: String) = update { s -> s.copy(blacklist = s.blacklist - key) }
+
+    private const val K_ENABLED = "filter_enabled"
+    private const val K_MODE = "mode"
+    private const val K_PRIVATE = "allow_private"
+    private const val K_REPEAT = "allow_repeat"
+    private const val K_WHITE = "whitelist"
+    private const val K_BLACK = "blacklist"
+}
