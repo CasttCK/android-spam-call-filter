@@ -26,6 +26,19 @@ object PhoneNumbers {
         return ka.takeLast(n) == kb.takeLast(n)
     }
 
+    /**
+     * DDD de um número brasileiro, ou null se não der para identificar.
+     * Aceita "+55 11 9...", "0 15 11 9..." (código de operadora), "011 ...", "11 ...".
+     * Celular = 9 dígitos começando com 9; fixo = 8 dígitos.
+     */
+    fun ddd(raw: String?): String? {
+        val d = digits(raw)
+        if (d.length < 10) return null
+        val local = if (d.length >= 11 && d[d.length - 9] == '9') d.takeLast(11) else d.takeLast(10)
+        val ddd = local.take(2)
+        return ddd.takeIf { it[0] != '0' && it[1] != '0' }
+    }
+
     /** Formatação amigável para exibição. */
     fun pretty(raw: String?): String {
         if (raw.isNullOrBlank()) return "Número oculto"

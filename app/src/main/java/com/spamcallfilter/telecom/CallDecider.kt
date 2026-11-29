@@ -6,6 +6,7 @@ import com.spamcallfilter.data.CallLogStore
 import com.spamcallfilter.data.CallStatus
 import com.spamcallfilter.data.ContactsChecker
 import com.spamcallfilter.data.FilterMode
+import com.spamcallfilter.data.PhoneNumbers
 import com.spamcallfilter.data.SettingsStore
 
 sealed class Decision {
@@ -37,6 +38,11 @@ object CallDecider {
         }
 
         if (SettingsStore.isWhitelisted(number)) return Decision.Allow(CallStatus.ALLOWED_WHITELIST)
+
+        // DDD bloqueado: barra sempre (mesmo no modo silenciar e sem a exceção de "quem insistir").
+        if (SettingsStore.isDddBlocked(number)) {
+            return Decision.Block(CallStatus.BLOCKED_DDD, "DDD ${PhoneNumbers.ddd(number)}")
+        }
 
         if (s.allowRepeatedCaller && CallLogStore.recentlyRejected(number, REPEAT_WINDOW_MS)) {
             return Decision.Allow(CallStatus.ALLOWED_REPEAT)

@@ -41,6 +41,16 @@ import com.spamcallfilter.telecom.CallDecider
 import com.spamcallfilter.telecom.Decision
 import com.spamcallfilter.data.ContactsChecker
 import androidx.compose.ui.platform.LocalContext
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Bundle
+import android.telecom.TelecomManager
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 
 @Composable
 fun SettingsScreen(status: SystemStatus, actions: SetupActions, modifier: Modifier = Modifier) {
@@ -103,6 +113,10 @@ fun SettingsScreen(status: SystemStatus, actions: SetupActions, modifier: Modifi
             onAdd = SettingsStore::addToBlacklist,
             onRemove = SettingsStore::removeFromBlacklist,
         )
+
+        DddSection(settings.blockedDdds)
+
+        VoicemailSection()
 
         TestNumberSection()
 
@@ -202,6 +216,92 @@ private fun NumberListSection(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(PhoneNumbers.pretty(n), modifier = Modifier.weight(1f))
                 IconButton(onClick = { onRemove(n) }) { Icon(Icons.Filled.Close, "Remover") }
+            }
+        }
+    }
+}
+
+/**
+ * A caixa postal é um desvio de chamada feito pela operadora: o app não consegue barrá-la
+ * chamada a chamada. O que dá para fazer é enviar os códigos GSM (MMI) que ligam/desligam o desvio.
+ */
+@Composable
+private fun VoicemailSection() {
+    val context = LocalContext.current
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    Section("Caixa postal") {
+        Text(
+            "Ligações barradas costumam cair na caixa postal da operadora, e o robô deixa recado. " +
+                "Desativar a caixa postal impede isso, mas vale para TODAS as ligações (inclusive contatos) " +
+                "e também desliga qualquer desvio de chamada que você tenha configurado.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Button(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("Desativar caixa postal")
+        }
+        OutlinedButton(onClick = { sendMmi(context, CHECK_VOICEMAIL) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Verificar se está ativa")
+        }
+        Text(
+            "Para reativar, use o código ou o app da sua operadora (ex.: Vivo *8486, Claro/TIM *144).",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Desativar caixa postal?") },
+            text = { Text("Será enviado o código $DISABLE_ALL_FORWARDING para a operadora. Ninguém mais poderá deixar recado.") },
+            confirmButton = {
+                TextButton(onClick = { confirm = false; sendMmi(context, DISABLE_ALL_FORWARDING) }) { Text("Desativar") }
+            },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancelar") } },
+        )
+    }
+}
+
+private const val DISABLE_ALL_FORWARDING = "##002#"
+private const val CHECK_VOICEMAIL = "*#62#"
+
+/** Envia o código direto (somos o discador padrão); sem permissão, abre o discador com o código preenchido. */
+private fun sendMmi(context: Context, code: String) {
+    val uri = Uri.fromParts("tel", code, null)
+    if (context.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
+        try {
+            context.getSystemService(TelecomManager::class.java).placeCall(uri, Bundle())
+            return
+        } catch (_: SecurityException) { }
+    }
+    context.startActivity(Intent(Intent.ACTION_DIAL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
+@Composable
+private fun DddSection(ddds: Set<String>) {
+    var input by rememberSaveable { mutableStateOf("") }
+    val valid = input.length == 2 && input[0] != '0' && input[1] != '0'
+    Section("Bloquear por DDD (${ddds.size})") {
+        Text(
+            "Barra ligações de números fora da agenda vindos destes DDDs. Contatos e a lista " +
+                "\"Sempre permitir\" continuam tocando.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = input,
+                onValueChange = { v -> input = v.filter { it.isDigit() }.take(2) },
+                label = { Text("DDD (ex.: 11)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(enabled = valid, onClick = { SettingsStore.addBlockedDdd(input); input = "" }) {
+                Text("Adicionar")
+            }
+        }
+        ddds.sorted().forEach { d ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("DDD $d", modifier = Modifier.weight(1f))
+                IconButton(onClick = { SettingsStore.removeBlockedDdd(d) }) { Icon(Icons.Filled.Close, "Remover") }
             }
         }
     }

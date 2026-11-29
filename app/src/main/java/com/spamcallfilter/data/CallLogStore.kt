@@ -25,6 +25,7 @@ enum class CallStatus(val label: String, val blocked: Boolean) {
     BLOCKED_SCREENING("Bloqueada na triagem", true),
     BLOCKED_BLACKLIST("Bloqueada (lista de bloqueio)", true),
     BLOCKED_PRIVATE("Bloqueada (número oculto)", true),
+    BLOCKED_DDD("Bloqueada (DDD bloqueado)", true),
 }
 
 data class CallEntry(
