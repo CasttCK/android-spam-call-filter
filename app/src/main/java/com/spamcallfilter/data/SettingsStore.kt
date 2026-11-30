@@ -26,6 +26,7 @@ data class Settings(
     val whitelist: Set<String> = emptySet(),
     val blacklist: Set<String> = emptySet(),
     val blockedDdds: Set<String> = emptySet(),
+    val hideVoicemailNotification: Boolean = true,
 )
 
 /** Configurações persistidas em SharedPreferences e expostas como StateFlow para a UI. */
@@ -47,6 +48,7 @@ object SettingsStore {
             whitelist = prefs.getStringSet(K_WHITE, null)?.toSet() ?: emptySet(),
             blacklist = prefs.getStringSet(K_BLACK, null)?.toSet() ?: emptySet(),
             blockedDdds = prefs.getStringSet(K_DDD, null)?.toSet() ?: emptySet(),
+            hideVoicemailNotification = prefs.getBoolean(K_HIDE_VM, true),
         )
     }
 
@@ -62,6 +64,7 @@ object SettingsStore {
             .putStringSet(K_WHITE, HashSet(s.whitelist))
             .putStringSet(K_BLACK, HashSet(s.blacklist))
             .putStringSet(K_DDD, HashSet(s.blockedDdds))
+            .putBoolean(K_HIDE_VM, s.hideVoicemailNotification)
             .apply()
     }
 
@@ -107,4 +110,5 @@ object SettingsStore {
     private const val K_WHITE = "whitelist"
     private const val K_BLACK = "blacklist"
     private const val K_DDD = "blocked_ddds"
+    private const val K_HIDE_VM = "hide_voicemail_notification"
 }

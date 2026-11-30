@@ -82,6 +82,15 @@
             </intent-filter>
         </service>
 
+        <!-- Aviso de "Novo correio de voz": o Android entrega ao discador padrão em vez de mostrar o seu -->
+        <receiver
+            android:name=".telecom.VoicemailNotificationReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.telephony.action.SHOW_VOICEMAIL_NOTIFICATION" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".telecom.CallActionReceiver"
             android:exported="false" />

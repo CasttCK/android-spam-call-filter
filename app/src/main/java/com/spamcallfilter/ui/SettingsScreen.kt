@@ -229,6 +229,7 @@ private fun NumberListSection(
 private fun VoicemailSection() {
     val context = LocalContext.current
     var confirm by rememberSaveable { mutableStateOf(false) }
+    val settings by SettingsStore.state.collectAsStateWithLifecycle()
     Section("Caixa postal") {
         Text(
             "Ligações barradas costumam cair na caixa postal da operadora, e o robô deixa recado. " +
@@ -236,6 +237,12 @@ private fun VoicemailSection() {
                 "e também desliga qualquer desvio de chamada que você tenha configurado.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        ToggleRow(
+            "Ocultar aviso de correio de voz",
+            "Esconde a notificação \"Novo correio de voz\" (funciona com este app como Telefone padrão). " +
+                "Os recados continuam na operadora, só deixam de aparecer.",
+            settings.hideVoicemailNotification,
+        ) { v -> SettingsStore.update { it.copy(hideVoicemailNotification = v) } }
         Button(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) {
             Text("Desativar caixa postal")
         }

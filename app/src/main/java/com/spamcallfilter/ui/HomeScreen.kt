@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -27,6 +28,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -55,6 +59,9 @@ fun HomeScreen(
     val blockedTotal = entries.count { it.status.blocked }
 
     val protectionActive = status.screeningRole || status.dialerRole
+    // O filtro só pode ser ligado/desligado com todas as permissões e o app como Telefone padrão.
+    val ready = status.missingPermissions.isEmpty() && status.dialerRole
+    var showSetupNeeded by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier
@@ -64,7 +71,7 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         // RF04 — chave geral
-        val on = settings.filterEnabled && protectionActive
+        val on = settings.filterEnabled && ready
         Card(
             colors = CardDefaults.cardColors(
                 containerColor = if (on) MaterialTheme.colorScheme.primaryContainer
@@ -84,16 +91,42 @@ fun HomeScreen(
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        if (!protectionActive) "Conceda o papel de triagem abaixo"
+                        if (!ready) "Conceda as permissões e defina como Telefone padrão"
                         else settings.mode.label,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
                 Switch(
-                    checked = settings.filterEnabled,
-                    onCheckedChange = { v -> SettingsStore.update { it.copy(filterEnabled = v) } },
+                    checked = on,
+                    onCheckedChange = { v ->
+                        if (ready) SettingsStore.update { it.copy(filterEnabled = v) }
+                        else showSetupNeeded = true
+                    },
                 )
             }
+        }
+
+        if (showSetupNeeded) {
+            val needPerms = status.missingPermissions.isNotEmpty()
+            AlertDialog(
+                onDismissRequest = { showSetupNeeded = false },
+                title = { Text("Configuração necessária") },
+                text = {
+                    Text(
+                        "Para ativar ou desativar o filtro, o app precisa:\n\n" +
+                            (if (needPerms) "• das permissões (contatos, telefone, notificações)\n" else "") +
+                            (if (!status.dialerRole) "• ser definido como app de Telefone padrão\n" else "") +
+                            "\nDepois disso o botão fica liberado.",
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showSetupNeeded = false
+                        if (needPerms) actions.requestPermissions() else actions.requestDialerRole()
+                    }) { Text(if (needPerms) "Conceder permissões" else "Definir como padrão") }
+                },
+                dismissButton = { TextButton(onClick = { showSetupNeeded = false }) { Text("Agora não") } },
+            )
         }
 
         // Estatísticas
@@ -130,10 +163,9 @@ fun HomeScreen(
                 )
                 SetupRow(
                     ok = status.dialerRole,
-                    warn = true,
-                    title = "Telefone padrão (opcional)",
+                    title = "Telefone padrão",
                     subtitle = if (status.dialerRole) "Usando a tela de chamada deste app"
-                    else "Opcional: usa a tela de chamada deste app no lugar da Samsung.",
+                    else "Necessário para ligar o filtro.",
                     action = "Definir", onAction = actions.requestDialerRole,
                 )
             }

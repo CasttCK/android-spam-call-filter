@@ -23,7 +23,8 @@ object CallDecider {
     fun decide(context: Context, number: String?): Decision {
         val s = SettingsStore.current
 
-        if (!s.filterEnabled) return Decision.Allow(CallStatus.ALLOWED_FILTER_OFF)
+        // Sem ser o Telefone padrão o filtro é considerado desligado (igual ao que a tela mostra).
+        if (!s.filterEnabled || !isDefaultDialer(context)) return Decision.Allow(CallStatus.ALLOWED_FILTER_OFF)
         if (SettingsStore.isBlacklisted(number)) return Decision.Block(CallStatus.BLOCKED_BLACKLIST)
 
         if (number.isNullOrBlank()) {
