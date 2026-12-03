@@ -23,8 +23,8 @@ object CallDecider {
     fun decide(context: Context, number: String?): Decision {
         val s = SettingsStore.current
 
-        // Sem ser o Telefone padrão o filtro é considerado desligado (igual ao que a tela mostra).
-        if (!s.filterEnabled || !isDefaultDialer(context)) return Decision.Allow(CallStatus.ALLOWED_FILTER_OFF)
+        // Sem os dois papéis o filtro é considerado desligado (igual ao que a tela mostra).
+        if (!s.filterEnabled || !isDefaultDialer(context) || !isScreeningApp(context)) return Decision.Allow(CallStatus.ALLOWED_FILTER_OFF)
         if (SettingsStore.isBlacklisted(number)) return Decision.Block(CallStatus.BLOCKED_BLACKLIST)
 
         if (number.isNullOrBlank()) {
@@ -44,6 +44,8 @@ object CallDecider {
         if (SettingsStore.isDddBlocked(number)) {
             return Decision.Block(CallStatus.BLOCKED_DDD, "DDD ${PhoneNumbers.ddd(number)}")
         }
+        // DDD liberado: desconhecidos deste DDD tocam normalmente.
+        if (SettingsStore.isDddAllowed(number)) return Decision.Allow(CallStatus.ALLOWED_DDD)
 
         if (s.allowRepeatedCaller && CallLogStore.recentlyRejected(number, REPEAT_WINDOW_MS)) {
             return Decision.Allow(CallStatus.ALLOWED_REPEAT)
@@ -54,6 +56,9 @@ object CallDecider {
             FilterMode.SILENCE -> Decision.Silence
         }
     }
+
+    fun isScreeningApp(context: Context): Boolean =
+        context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true
 
     fun isDefaultDialer(context: Context): Boolean =
         context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_DIALER) == true

@@ -19,7 +19,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -86,9 +88,19 @@ fun MainScreen() {
     val permLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { refresh() }
+    // Papel pedido por último. Se voltar sem ele, provavelmente o Android bloqueou por
+    // "configurações restritas" (app instalado fora da Play Store, Android 13+).
+    var pendingRole by rememberSaveable { mutableStateOf<String?>(null) }
+    var showRestrictedHelp by rememberSaveable { mutableStateOf(false) }
     val roleLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
-    ) { refresh() }
+    ) {
+        refresh()
+        val role = pendingRole
+        pendingRole = null
+        val held = role != null && context.getSystemService(RoleManager::class.java)?.isRoleHeld(role) == true
+        if (role != null && !held && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) showRestrictedHelp = true
+    }
 
     val rm = context.getSystemService(RoleManager::class.java)
     // Tela "Apps padrão" do sistema (Telefone, Identificação de chamadas e spam…).
@@ -113,14 +125,26 @@ fun MainScreen() {
             }
         },
         requestScreeningRole = {
-            if (status.screeningRole || status.dialerRole) openDefaultApps()
-            else rm?.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)?.let(roleLauncher::launch)
+            if (status.screeningRole) openDefaultApps()
+            else rm?.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)?.let { pendingRole = RoleManager.ROLE_CALL_SCREENING; roleLauncher.launch(it) }
         },
         requestDialerRole = {
             if (status.dialerRole) openDefaultApps()
-            else rm?.createRequestRoleIntent(RoleManager.ROLE_DIALER)?.let(roleLauncher::launch)
+            else rm?.createRequestRoleIntent(RoleManager.ROLE_DIALER)?.let { pendingRole = RoleManager.ROLE_DIALER; roleLauncher.launch(it) }
         },
     )
+
+    if (showRestrictedHelp) {
+        RestrictedSettingsDialog(
+            onOpenAppInfo = {
+                showRestrictedHelp = false
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                )
+            },
+            onDismiss = { showRestrictedHelp = false },
+        )
+    }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("Spam Call Filter") }) },
@@ -146,3 +170,30 @@ class SetupActions(
     val requestScreeningRole: () -> Unit,
     val requestDialerRole: () -> Unit,
 )
+
+/**
+ * Android 13+: apps instalados por APK (fora de lojas) têm "configurações restritas" e não podem
+ * receber papéis como Telefone padrão até o usuário liberar nas informações do app.
+ */
+@Composable
+private fun RestrictedSettingsDialog(onOpenAppInfo: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Não foi possível definir") },
+        text = {
+            Text(
+                "Se apareceu \"Acesso negado ao app\" ou \"Configuração restrita\", o Android bloqueou " +
+                    "porque o app foi instalado fora da Play Store. Para liberar:\n\n" +
+                    "1. Toque em \"Abrir informações do app\".\n" +
+                    "2. Toque nos três pontos (⋮), no canto superior direito.\n" +
+                    "3. Escolha \"Permitir configurações restritas\" e confirme.\n" +
+                    "4. Volte aqui e tente de novo.\n\n" +
+                    "Não aparece a opção nos três pontos? Em celulares Samsung, desative o " +
+                    "\"Bloqueador automático\" (Configurações > Segurança e privacidade), " +
+                    "reinstale o app e tente outra vez.",
+            )
+        },
+        confirmButton = { TextButton(onClick = onOpenAppInfo) { Text("Abrir informações do app") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
+    )
+}

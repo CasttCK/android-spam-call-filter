@@ -15,6 +15,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -84,6 +87,8 @@ fun SettingsScreen(status: SystemStatus, actions: SetupActions, modifier: Modifi
             }
         }
 
+        GroupHeader("Liberar", "Regras que deixam a ligação tocar.", AllowedGreen)
+
         Section("Exceções") {
             ToggleRow(
                 "Liberar quem insistir",
@@ -106,6 +111,17 @@ fun SettingsScreen(status: SystemStatus, actions: SetupActions, modifier: Modifi
             onRemove = SettingsStore::removeFromWhitelist,
         )
 
+        DddSection(
+            title = "Liberar por DDD",
+            hint = "Números fora da agenda destes DDDs tocam normalmente (ex.: o DDD da sua cidade). " +
+                "A lista \"Sempre bloquear\" continua valendo.",
+            ddds = settings.allowedDdds,
+            onAdd = SettingsStore::addAllowedDdd,
+            onRemove = SettingsStore::removeAllowedDdd,
+        )
+
+        GroupHeader("Bloquear", "Regras que barram a ligação.", BlockedRed)
+
         NumberListSection(
             title = "Sempre bloquear (${settings.blacklist.size})",
             hint = "Bloqueados mesmo que estejam na agenda.",
@@ -114,7 +130,16 @@ fun SettingsScreen(status: SystemStatus, actions: SetupActions, modifier: Modifi
             onRemove = SettingsStore::removeFromBlacklist,
         )
 
-        DddSection(settings.blockedDdds)
+        DddSection(
+            title = "Bloquear por DDD",
+            hint = "Barra ligações de números fora da agenda vindos destes DDDs. Contatos e a lista " +
+                "\"Sempre permitir\" continuam tocando.",
+            ddds = settings.blockedDdds,
+            onAdd = SettingsStore::addBlockedDdd,
+            onRemove = SettingsStore::removeBlockedDdd,
+        )
+
+        GroupHeader("Outros", null, MaterialTheme.colorScheme.onSurfaceVariant)
 
         VoicemailSection()
 
@@ -126,6 +151,18 @@ fun SettingsScreen(status: SystemStatus, actions: SetupActions, modifier: Modifi
                 style = MaterialTheme.typography.bodySmall,
             )
         }
+    }
+}
+
+/** Título de grupo (Liberar / Bloquear / Outros) acima dos cartões. */
+@Composable
+private fun GroupHeader(title: String, subtitle: String?, color: Color) {
+    Column(Modifier.padding(top = 8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = color)
+        if (subtitle != null) {
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        HorizontalDivider(Modifier.padding(top = 6.dp), color = color.copy(alpha = 0.4f))
     }
 }
 
@@ -283,13 +320,18 @@ private fun sendMmi(context: Context, code: String) {
 }
 
 @Composable
-private fun DddSection(ddds: Set<String>) {
+private fun DddSection(
+    title: String,
+    hint: String,
+    ddds: Set<String>,
+    onAdd: (String) -> Unit,
+    onRemove: (String) -> Unit,
+) {
     var input by rememberSaveable { mutableStateOf("") }
     val valid = input.length == 2 && input[0] != '0' && input[1] != '0'
-    Section("Bloquear por DDD (${ddds.size})") {
+    Section("$title (${ddds.size})") {
         Text(
-            "Barra ligações de números fora da agenda vindos destes DDDs. Contatos e a lista " +
-                "\"Sempre permitir\" continuam tocando.",
+            hint,
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -301,14 +343,14 @@ private fun DddSection(ddds: Set<String>) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f),
             )
-            TextButton(enabled = valid, onClick = { SettingsStore.addBlockedDdd(input); input = "" }) {
+            TextButton(enabled = valid, onClick = { onAdd(input); input = "" }) {
                 Text("Adicionar")
             }
         }
         ddds.sorted().forEach { d ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("DDD $d", modifier = Modifier.weight(1f))
-                IconButton(onClick = { SettingsStore.removeBlockedDdd(d) }) { Icon(Icons.Filled.Close, "Remover") }
+                IconButton(onClick = { onRemove(d) }) { Icon(Icons.Filled.Close, "Remover") }
             }
         }
     }

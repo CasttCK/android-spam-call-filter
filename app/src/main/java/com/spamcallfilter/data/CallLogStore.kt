@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicLong
 enum class CallStatus(val label: String, val blocked: Boolean) {
     ALLOWED_CONTACT("Liberada (contato)", false),
     ALLOWED_WHITELIST("Liberada (lista de permitidos)", false),
+    ALLOWED_DDD("Liberada (DDD liberado)", false),
     ALLOWED_FILTER_OFF("Liberada (filtro desligado)", false),
     ALLOWED_REPEAT("Liberada (ligou de novo)", false),
     ALLOWED_UNVERIFIED("Liberada (agenda inacessível)", false),

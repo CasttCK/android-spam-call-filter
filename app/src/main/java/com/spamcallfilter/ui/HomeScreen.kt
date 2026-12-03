@@ -58,9 +58,8 @@ fun HomeScreen(
     val blockedWeek = entries.count { it.status.blocked && it.timestamp >= weekAgo }
     val blockedTotal = entries.count { it.status.blocked }
 
-    val protectionActive = status.screeningRole || status.dialerRole
-    // O filtro só pode ser ligado/desligado com todas as permissões e o app como Telefone padrão.
-    val ready = status.missingPermissions.isEmpty() && status.dialerRole
+    // As 3 etapas da "Configuração do sistema" precisam estar OK.
+    val ready = status.missingPermissions.isEmpty() && status.screeningRole && status.dialerRole
     var showSetupNeeded by rememberSaveable { mutableStateOf(false) }
 
     Column(
@@ -91,7 +90,7 @@ fun HomeScreen(
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        if (!ready) "Conceda as permissões e defina como Telefone padrão"
+                        if (!ready) "Conclua as 3 etapas da configuração abaixo"
                         else settings.mode.label,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -115,6 +114,7 @@ fun HomeScreen(
                     Text(
                         "Para ativar ou desativar o filtro, o app precisa:\n\n" +
                             (if (needPerms) "• das permissões (contatos, telefone, notificações)\n" else "") +
+                            (if (!status.screeningRole) "• ser o app de triagem de chamadas\n" else "") +
                             (if (!status.dialerRole) "• ser definido como app de Telefone padrão\n" else "") +
                             "\nDepois disso o botão fica liberado.",
                     )
@@ -122,8 +122,20 @@ fun HomeScreen(
                 confirmButton = {
                     TextButton(onClick = {
                         showSetupNeeded = false
-                        if (needPerms) actions.requestPermissions() else actions.requestDialerRole()
-                    }) { Text(if (needPerms) "Conceder permissões" else "Definir como padrão") }
+                        when {
+                            needPerms -> actions.requestPermissions()
+                            !status.screeningRole -> actions.requestScreeningRole()
+                            else -> actions.requestDialerRole()
+                        }
+                    }) {
+                        Text(
+                            when {
+                                needPerms -> "Conceder permissões"
+                                !status.screeningRole -> "Ativar triagem"
+                                else -> "Definir como padrão"
+                            },
+                        )
+                    }
                 },
                 dismissButton = { TextButton(onClick = { showSetupNeeded = false }) { Text("Agora não") } },
             )
@@ -152,13 +164,10 @@ fun HomeScreen(
                     action = "Conceder", onAction = actions.requestPermissions,
                 )
                 SetupRow(
-                    ok = status.screeningRole || status.dialerRole,
+                    ok = status.screeningRole,
                     title = "Triagem de chamadas",
-                    subtitle = when {
-                        status.screeningRole -> "App definido como filtro de chamadas"
-                        status.dialerRole -> "Coberto pelo papel de Telefone padrão"
-                        else -> "Necessário para bloquear/silenciar"
-                    },
+                    subtitle = if (status.screeningRole) "App definido como filtro de chamadas"
+                    else "Necessário para ligar o filtro.",
                     action = "Ativar", onAction = actions.requestScreeningRole,
                 )
                 SetupRow(

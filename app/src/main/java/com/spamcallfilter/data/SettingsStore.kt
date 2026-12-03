@@ -26,6 +26,7 @@ data class Settings(
     val whitelist: Set<String> = emptySet(),
     val blacklist: Set<String> = emptySet(),
     val blockedDdds: Set<String> = emptySet(),
+    val allowedDdds: Set<String> = emptySet(),
     val hideVoicemailNotification: Boolean = true,
 )
 
@@ -48,6 +49,7 @@ object SettingsStore {
             whitelist = prefs.getStringSet(K_WHITE, null)?.toSet() ?: emptySet(),
             blacklist = prefs.getStringSet(K_BLACK, null)?.toSet() ?: emptySet(),
             blockedDdds = prefs.getStringSet(K_DDD, null)?.toSet() ?: emptySet(),
+            allowedDdds = prefs.getStringSet(K_DDD_ALLOW, null)?.toSet() ?: emptySet(),
             hideVoicemailNotification = prefs.getBoolean(K_HIDE_VM, true),
         )
     }
@@ -64,6 +66,7 @@ object SettingsStore {
             .putStringSet(K_WHITE, HashSet(s.whitelist))
             .putStringSet(K_BLACK, HashSet(s.blacklist))
             .putStringSet(K_DDD, HashSet(s.blockedDdds))
+            .putStringSet(K_DDD_ALLOW, HashSet(s.allowedDdds))
             .putBoolean(K_HIDE_VM, s.hideVoicemailNotification)
             .apply()
     }
@@ -93,12 +96,24 @@ object SettingsStore {
 
     fun isDddBlocked(number: String?) = PhoneNumbers.ddd(number)?.let { it in current.blockedDdds } == true
 
+    fun isDddAllowed(number: String?) = PhoneNumbers.ddd(number)?.let { it in current.allowedDdds } == true
+
+    private fun validDdd(input: String) =
+        PhoneNumbers.digits(input).takeIf { it.length == 2 && it[0] != '0' && it[1] != '0' }
+
+    /** Um DDD fica em só uma das listas: adicionar numa remove da outra. */
     fun addBlockedDdd(input: String) {
-        val ddd = PhoneNumbers.digits(input).takeIf { it.length == 2 && it[0] != '0' && it[1] != '0' } ?: return
-        update { s -> s.copy(blockedDdds = s.blockedDdds + ddd) }
+        val ddd = validDdd(input) ?: return
+        update { s -> s.copy(blockedDdds = s.blockedDdds + ddd, allowedDdds = s.allowedDdds - ddd) }
+    }
+
+    fun addAllowedDdd(input: String) {
+        val ddd = validDdd(input) ?: return
+        update { s -> s.copy(allowedDdds = s.allowedDdds + ddd, blockedDdds = s.blockedDdds - ddd) }
     }
 
     fun removeBlockedDdd(ddd: String) = update { s -> s.copy(blockedDdds = s.blockedDdds - ddd) }
+    fun removeAllowedDdd(ddd: String) = update { s -> s.copy(allowedDdds = s.allowedDdds - ddd) }
 
     fun removeFromWhitelist(key: String) = update { s -> s.copy(whitelist = s.whitelist - key) }
     fun removeFromBlacklist(key: String) = update { s -> s.copy(blacklist = s.blacklist - key) }
@@ -110,5 +125,6 @@ object SettingsStore {
     private const val K_WHITE = "whitelist"
     private const val K_BLACK = "blacklist"
     private const val K_DDD = "blocked_ddds"
+    private const val K_DDD_ALLOW = "allowed_ddds"
     private const val K_HIDE_VM = "hide_voicemail_notification"
 }
