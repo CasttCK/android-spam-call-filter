@@ -125,7 +125,7 @@ private fun InCallScreen(s: CallUiState) {
                             s,
                             onAddCall = {
                                 context.startActivity(
-                                    Intent(context, DialerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    Intent(Intent.ACTION_DIAL).setClass(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 )
                             },
                             onKeypad = { keypadOpen = true },

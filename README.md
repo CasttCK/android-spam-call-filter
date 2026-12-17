@@ -1,11 +1,14 @@
 # Spam Call Filter
 
-App Android (Kotlin + Jetpack Compose) para uso pessoal que filtra chamadas de telemarketing/robôs.
-Baseado na especificação `especifica_o_t_cnica_mvp_bloqueador_de_chamadas.md`.
+App Android (Kotlin + Jetpack Compose) que filtra chamadas de telemarketing/robôs: números fora da agenda
+são bloqueados ou silenciados. Código aberto, sob licença [MIT](LICENSE).
+
+**Privacidade:** o app não declara permissão de internet, não tem analytics nem telemetria. Contatos e histórico
+de chamadas são lidos e guardados apenas no aparelho.
 
 ## Como rodar
 
-1. Abra a pasta `spam-call-filter` no Android Studio (**File → Open**). Ele usa o Gradle Wrapper (8.14) e o JDK embutido.
+1. Clone o repositório e abra a pasta no Android Studio (**File → Open**). Ele usa o Gradle Wrapper (8.14) e o JDK embutido.
 2. No celular: **Configurações → Sobre o telefone → Informações do software → toque 7× em "Número de compilação"** para liberar as Opções do desenvolvedor, depois ative **Depuração USB**.
 3. Conecte o celular via USB e clique em **Run ▶**. Ou gere o APK em **Build → Build APK(s)** (`app/build/outputs/apk/debug/app-debug.apk`).
 
@@ -38,4 +41,17 @@ app/src/main/java/com/spamcallfilter/
 └── ui/         Telas Compose: Início, Registro, Ajustes, chamada em andamento, discador
 ```
 
-Privacidade: o app não declara permissão de internet; tudo fica no aparelho.
+## Contribuindo
+
+Issues e pull requests são bem-vindos. Antes de abrir um PR, confirme que `gradlew.bat assembleDebug`
+(ou `./gradlew assembleDebug`) compila. Não inclua dados pessoais (números reais, keystores) em commits.
+
+## Aviso
+
+Software fornecido "como está", sem garantia. Bloquear chamadas pode impedir ligações legítimas de
+números desconhecidos (ex.: entregas, bancos, emergências). Use por sua conta e risco.
+O app não é afiliado ao WhatsApp/Meta; o atalho de ligação apenas aciona o app instalado, se existir.
+
+## Licença
+
+[MIT](LICENSE)

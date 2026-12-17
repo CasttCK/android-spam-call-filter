@@ -9,7 +9,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.spamcallfilter"
+        applicationId = "io.github.casttck.spamcallfilter"
         minSdk = 29
         targetSdk = 35
         versionCode = 1

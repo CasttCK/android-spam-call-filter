@@ -45,9 +45,12 @@ import java.util.Locale
 
 private enum class LogFilter(val label: String) { ALL("Todas"), BLOCKED("Bloqueadas"), ALLOWED("Liberadas") }
 
-/** RF05 — registro completo das chamadas interceptadas. */
+/**
+ * RF05 — registro das chamadas interceptadas pelo filtro.
+ * Com [blockedOnly] mostra só as bloqueadas/silenciadas (aba Recentes > Bloqueadas).
+ */
 @Composable
-fun LogScreen(modifier: Modifier = Modifier) {
+fun LogScreen(modifier: Modifier = Modifier, blockedOnly: Boolean = false) {
     val entries by CallLogStore.entries.collectAsStateWithLifecycle()
     val settings by SettingsStore.state.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableStateOf(LogFilter.ALL) }
@@ -55,6 +58,7 @@ fun LogScreen(modifier: Modifier = Modifier) {
     var confirmClear by remember { mutableStateOf(false) }
 
     val shown = entries.filter {
+        if (blockedOnly) return@filter it.status.blocked
         when (filter) {
             LogFilter.ALL -> true
             LogFilter.BLOCKED -> it.status.blocked
@@ -68,11 +72,19 @@ fun LogScreen(modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LogFilter.entries.forEach { f ->
-                FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(f.label) })
+            if (blockedOnly) {
+                Text(
+                    "${shown.size} chamada(s) barrada(s) pelo filtro",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                LogFilter.entries.forEach { f ->
+                    FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(f.label) })
+                }
             }
             Spacer(Modifier.weight(1f))
-            if (entries.isNotEmpty()) TextButton(onClick = { confirmClear = true }) { Text("Limpar") }
+            if (shown.isNotEmpty()) TextButton(onClick = { confirmClear = true }) { Text("Limpar") }
         }
         HorizontalDivider()
         if (shown.isEmpty()) {
@@ -133,8 +145,13 @@ fun LogScreen(modifier: Modifier = Modifier) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text("Limpar registro?") },
-            text = { Text("Todas as ${entries.size} entradas serão apagadas. As listas de permitidos/bloqueio não mudam.") },
-            confirmButton = { TextButton(onClick = { CallLogStore.clear(); confirmClear = false }) { Text("Limpar") } },
+            text = { Text("As ${shown.size} entradas desta lista serão apagadas. As listas de permitidos/bloqueio não mudam.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (shown.size == entries.size) CallLogStore.clear() else shown.forEach { CallLogStore.remove(it.id) }
+                    confirmClear = false
+                }) { Text("Limpar") }
+            },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancelar") } },
         )
     }
